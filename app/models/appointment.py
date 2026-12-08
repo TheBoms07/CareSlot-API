@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 from sqlalchemy import (
@@ -25,6 +24,10 @@ class Appointment(Base):
         CheckConstraint(
             "status IN ('booked', 'cancelled', 'completed', 'no_show')",
             name="ck_appointments_status"
+        ),
+        CheckConstraint(
+            "appointment_type IN ('in_person', 'video')",
+            name="ck_appointments_type"
         ),
         CheckConstraint(
             "ends_at > starts_at",
@@ -66,6 +69,11 @@ class Appointment(Base):
         nullable=False
     )
 
+    subscription_id: Mapped[int | None] = mapped_column(
+        ForeignKey("subscriptions.id"),
+        nullable=True
+    )
+
     starts_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False
@@ -79,6 +87,13 @@ class Appointment(Base):
     status: Mapped[str] = mapped_column(
         String(20),
         default="booked",
+        nullable=False
+    )
+
+    appointment_type: Mapped[str] = mapped_column(
+        String(20),
+        default="in_person",
+        server_default="in_person",
         nullable=False
     )
 
