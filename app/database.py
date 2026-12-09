@@ -1,41 +1,57 @@
-import os
-from dotenv import load_dotenv
-from sqlalchemy import create_engine, URL
-from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
 
-# Read variables from .env
-load_dotenv()
-
-# Build the PostgreSQL
-DATABASE_URL = URL.create(
-    drivername="postgresql+psycopg",
-    username=os.getenv("DB_USER"),
-    password=os.getenv("DB_PASSWORD"),
-    host=os.getenv("DB_HOST"),
-    port=int(os.getenv("DB_PORT", "5432")),
-    database=os.getenv("DB_NAME"),
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Session,
+    sessionmaker,
 )
 
-# Create the database engine
+from app.config import settings
+
+
+DATABASE_URL = settings.database_url
+
 engine = create_engine(
     DATABASE_URL,
-    pool_pre_ping=True
+    pool_pre_ping=True,
+    pool_size=settings.db_pool_size,
+    max_overflow=settings.db_max_overflow,
+    pool_recycle=settings.db_pool_recycle,
+    echo=False,
 )
 
-# Create database sessions
 SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False,
-    autocommit=False
+    autocommit=False,
+    expire_on_commit=False,
 )
 
-# Base class for our database models
+
 class Base(DeclarativeBase):
     pass
 
+
 def get_db():
-    db = SessionLocal()
+    db: Session = SessionLocal()
+
     try:
         yield db
+
+    except Exception:
+        db.rollback()
+        raise
+
     finally:
         db.close()
+
+
+def check_database_connection() -> bool:
+    """
+    Performs a lightweight database connectivity check.
+    """
+
+    with engine.connect() as connection:
+        connection.execute(text("SELECT 1"))
+
+    return True
